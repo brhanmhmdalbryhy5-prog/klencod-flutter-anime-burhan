@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../services/news_service.dart';
 import 'settings_screen.dart';
 
@@ -21,12 +20,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkForNewNews() async {
-    // سنستخدم خدمة الأخبار التي سننشئها لاحقاً
-    // حالياً نضع كود وهمي لتجنب الأخطاء
     await Future.delayed(const Duration(seconds: 2)); 
     setState(() {
       _isCheckingNews = false;
-      _hasNewNews = true; // نجعله true لتجربة شكل الإشارة الحمراء
+      _hasNewNews = true; 
     });
   }
 
@@ -38,10 +35,8 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(16.0),
           child: Column(
             children: [
-              // === الصف الأول: الإعدادات + اللوحة الذكية ===
               Row(
                 children: [
-                  // زر الإعدادات الدائري (بنفسجي)
                   GestureDetector(
                     onTap: () {
                       Navigator.push(context, MaterialPageRoute(builder: (context) => const SettingsScreen()));
@@ -66,13 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  
-                  // اللوحة الذكية (تتحول إلى زر ينبهك بوجود أخبار)
                   Expanded(
                     child: GestureDetector(
-                      onTap: () {
-                        // هنا سنضع كود فتح شاشة الأخبار لاحقاً
-                      },
+                      onTap: () {},
                       child: Container(
                         height: 75,
                         decoration: BoxDecoration(
@@ -113,16 +104,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 25),
-
-              // === الأزرار الرئيسية (تأثير النيون) ===
               _buildNeonButton(text: 'موسوعة الأنمي', color: Colors.redAccent, onTap: () {}),
               const SizedBox(height: 15),
               _buildNeonButton(text: 'مكتبة المانجا', color: Colors.blueAccent, onTap: () {}),
               const SizedBox(height: 15),
               _buildNeonButton(text: 'تقييمات الحلقات', color: Colors.cyanAccent, onTap: () {}),
               const SizedBox(height: 15),
-
-              // === الأزرار الجانبية ===
               Row(
                 children: [
                   Expanded(child: _buildNeonButton(text: 'استوديو\nالبطاقات', color: Colors.greenAccent, onTap: () {}, height: 120)),
@@ -131,8 +118,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              
-              // الشريط السفلي
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 15),
@@ -155,7 +140,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // دالة بناء الأزرار المتوهجة
   Widget _buildNeonButton({
     required String text,
     required Color color,
