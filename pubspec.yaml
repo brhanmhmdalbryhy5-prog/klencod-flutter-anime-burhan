@@ -15,13 +15,13 @@ dependencies:
   cached_network_image: ^3.3.0
   # مكتبات التخزين المحلي
   shared_preferences: ^2.2.2
-  # مكتبات حفظ الصور والملفات (تم استبدال image_gallery_saver بـ gal)
+  # مكتبات حفظ الصور والملفات
   path_provider: ^2.1.1
   gal: ^2.3.0
   # مكتبات لملفات zip و PDF
   archive: ^3.4.9
   pdf: ^3.10.7
-  printing: ^5.11.0
+  # تم إزالة printing لحل مشكلة خطأ البناء 429
 
 dev_dependencies:
   flutter_test:
