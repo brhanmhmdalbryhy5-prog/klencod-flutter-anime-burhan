@@ -1,4 +1,3 @@
-
 name: anime_app
 description: A comprehensive Anime and Manga App.
 publish_to: 'none'
@@ -14,12 +13,12 @@ dependencies:
   # مكتبات جلب البيانات والصور
   http: ^1.1.0
   cached_network_image: ^3.3.0
-  # مكتبات التخزين المحلي (للإعدادات والأخبار)
+  # مكتبات التخزين المحلي
   shared_preferences: ^2.2.2
-  # مكتبات حفظ الصور والملفات (للبطاقات والمانجا)
+  # مكتبات حفظ الصور والملفات (تم استبدال image_gallery_saver بـ gal)
   path_provider: ^2.1.1
-  image_gallery_saver: ^2.0.3
-  # مكتبات لملفات zip و PDF (للنسخ الاحتياطي والمانجا)
+  gal: ^2.3.0
+  # مكتبات لملفات zip و PDF
   archive: ^3.4.9
   pdf: ^3.10.7
   printing: ^5.11.0
