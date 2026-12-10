@@ -1,5 +1,6 @@
 class NewsService {
   static Future<String?> fetchLatestNewsTitle() async {
-    return "خبر تجريبي";
+    await Future.delayed(const Duration(seconds: 2));
+    return "خبر جديد: أنمي One Piece متاح الآن!";
   }
 }
