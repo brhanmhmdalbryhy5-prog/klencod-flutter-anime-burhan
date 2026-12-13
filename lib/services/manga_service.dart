@@ -5,15 +5,27 @@ import '../models/manga_model.dart';
 class MangaService {
   static const String baseUrl = 'https://api.mangadex.org';
 
-  // 1. البحث عن مانجا
+  // 1. البحث عن مانجا (معدل لضمان النتائج)
   static Future<List<Manga>> searchManga(String query) async {
     try {
-      final response = await http.get(Uri.parse(
-          '$baseUrl/manga?title=$query&limit=5&includes[]=cover_art'
-      ));
+      // استخدام معاملات بحث أكثر دقة
+      final url = Uri.parse(
+        '$baseUrl/manga?title=$query&limit=10&includes[]=cover_art&hasAvailableChapters=true&order[relevance]=desc'
+      );
+      
+      print('URL: $url'); // طباعة الرابط للتأكد منه
+      final response = await http.get(url);
+
+      // طباعة حالة الاستجابة (200 تعني نجاح)
+      print('Status Code: ${response.statusCode}');
+      // طباعة أول 200 حرف من الاستجابة لمعرفة شكل البيانات
+      print('Response Body: ${response.body.substring(0, response.body.length > 200 ? 200 : response.body.length)}');
+
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        return (data['data'] as List).map((e) => Manga.fromMangaDexJson(e)).toList();
+        if (data['data'] != null && data['data'] is List) {
+          return (data['data'] as List).map((e) => Manga.fromMangaDexJson(e)).toList();
+        }
       }
       return [];
     } catch (e) {
@@ -22,10 +34,9 @@ class MangaService {
     }
   }
 
-  // 2. جلب معرفات الفصول مرتبة تصاعدياً (من الفصل 1 إلى الأخير)
+  // ... بقية الدوال (getChaptersList, getChapterPages, fetchTopManga) تبقى كما هي
   static Future<List<Map<String, dynamic>>> getChaptersList(String mangaId) async {
     try {
-      // order[chapter]=asc يضمن الترتيب الصحيح دون خلط
       final response = await http.get(Uri.parse(
           '$baseUrl/manga/$mangaId/feed?translatedLanguage[]=en&order[chapter]=asc&limit=500'
       ));
@@ -48,7 +59,6 @@ class MangaService {
     }
   }
 
-  // 3. جلب روابط الصور الحقيقية لفصل معين
   static Future<List<String>> getChapterPages(String chapterId) async {
     try {
       final response = await http.get(Uri.parse('$baseUrl/at-home/server/$chapterId'));
@@ -57,8 +67,6 @@ class MangaService {
         final String baseUrlImg = data['baseUrl'];
         final String hash = data['chapter']['hash'];
         final List<String> pageFilenames = (data['chapter']['data'] as List).cast<String>();
-
-        // بناء روابط الصور الكاملة
         return pageFilenames.map((filename) => '$baseUrlImg/data/$hash/$filename').toList();
       }
       return [];
@@ -68,11 +76,10 @@ class MangaService {
     }
   }
 
-  // 4. جلب أفضل 20 مانجا (للنافذة الذكية)
   static Future<List<Manga>> fetchTopManga() async {
     try {
       final response = await http.get(Uri.parse(
-          '$baseUrl/manga?limit=20&includes[]=cover_art&order[followedCount]=desc'
+          '$baseUrl/manga?limit=20&includes[]=cover_art&order[followedCount]=desc&hasAvailableChapters=true'
       ));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
