@@ -3,9 +3,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'manga_service.dart'; // استيراد خدمة المانجا
 
 class DownloadService {
-  // 1. الحصول على مجلد التطبيق
   static Future<Directory> getMangaDirectory() async {
     final dir = await getApplicationDocumentsDirectory();
     final mangaDir = Directory('${dir.path}/MangaApp');
@@ -13,34 +13,36 @@ class DownloadService {
     return mangaDir;
   }
 
-  // 2. تنزيل الفصل
+  // دالة التنزيل المعدلة (تستقبل chapterId)
   static Future<void> downloadChapter({
     required String mangaName,
-    required int chapterNum,
-    required int totalPages,
-    required Function(int downloadedPages, int remainingSeconds) onProgress,
+    required String chapterId,
+    required String chapterNumber,
+    required Function(int downloadedPages, int totalPages, int remainingSeconds) onProgress,
   }) async {
     final baseDir = await getMangaDirectory();
-    final chapterDir = Directory('${baseDir.path}/$mangaName/Chapter_$chapterNum');
+    final chapterDir = Directory('${baseDir.path}/$mangaName/Chapter_$chapterNumber');
     if (!await chapterDir.exists()) await chapterDir.create(recursive: true);
 
-    for (int i = 1; i <= totalPages; i++) {
-      // رابط صورة تجريبي (يمكنك استبداله برابط مانجا حقيقي لاحقاً)
-      final imageUrl = 'https://picsum.photos/800/1200?random=$i';
-      final response = await http.get(Uri.parse(imageUrl));
-      
-      final file = File('${chapterDir.path}/page_$i.jpg');
+    // 1. جلب روابط الصور الحقيقية
+    final List<String> imageUrls = await MangaService.getChapterPages(chapterId);
+    if (imageUrls.isEmpty) throw Exception('لم يتم العثور على صور لهذا الفصل');
+
+    final int totalPages = imageUrls.length;
+
+    // 2. تنزيل الصور بالترتيب
+    for (int i = 0; i < totalPages; i++) {
+      final response = await http.get(Uri.parse(imageUrls[i]));
+      // حفظ الصورة برقم الصفحة لضمان الترتيب
+      final file = File('${chapterDir.path}/page_${(i + 1).toString().padLeft(3, '0')}.jpg');
       await file.writeAsBytes(response.bodyBytes);
 
-      // محاكاة الوقت المتبقي
-      await Future.delayed(const Duration(milliseconds: 500)); 
-      int remainingPages = totalPages - i;
-      int remainingSeconds = remainingPages * 1; 
-      onProgress(i, remainingSeconds);
+      int remainingSeconds = (totalPages - (i + 1)) * 1; // تقدير الوقت
+      onProgress(i + 1, totalPages, remainingSeconds);
     }
   }
 
-  // 3. تحويل الفصل إلى PDF
+  // ... (بقية الدوال الأخرى: convertChapterToPdf, getDownloadedMangaList, deleteChapter) تبقى كما هي
   static Future<String> convertChapterToPdf(String mangaName, String chapterName) async {
     final baseDir = await getMangaDirectory();
     final chapterDir = Directory('${baseDir.path}/$mangaName/$chapterName');
@@ -62,7 +64,6 @@ class DownloadService {
     return pdfFile.path;
   }
 
-  // 4. جلب قائمة المانجات المحملة
   static Future<List<Map<String, dynamic>>> getDownloadedMangaList() async {
     final baseDir = await getMangaDirectory();
     final List<Map<String, dynamic>> result = [];
@@ -79,7 +80,6 @@ class DownloadService {
     return result;
   }
 
-  // 5. حذف فصل (الميزة الجديدة)
   static Future<void> deleteChapter(String mangaName, String chapterNum) async {
     final baseDir = await getMangaDirectory();
     final chapterDir = Directory('${baseDir.path}/$mangaName/Chapter_$chapterNum');
