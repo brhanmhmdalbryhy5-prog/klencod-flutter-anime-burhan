@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../models/manga_model.dart';
@@ -14,14 +15,16 @@ class MangaSearchScreen extends StatefulWidget {
 class _MangaSearchScreenState extends State<MangaSearchScreen> {
   final _nameController = TextEditingController();
   final _chapterController = TextEditingController();
+  
   Manga? _result;
   bool _isSearching = false;
   bool _isDownloading = false;
   
   int _downloadedPages = 0;
-  int _totalPages = 30; 
+  int _totalPages = 0; 
   int _remainingSeconds = 0;
 
+  // دالة البحث عن المانجا
   Future<void> _search() async {
     if (_nameController.text.isEmpty) return;
     setState(() => _isSearching = true);
@@ -32,23 +35,45 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
     });
   }
 
+  // دالة تنزيل الفصل الحقيقي
   Future<void> _download() async {
-    if (_result == null || _chapterController.text.isEmpty) return;
-    setState(() { _isDownloading = true; _downloadedPages = 0; });
+    if (_result == null || _chapterController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('يرجى كتابة رقم الفصل أولاً')));
+      return;
+    }
+    
+    setState(() { 
+      _isDownloading = true; 
+      _downloadedPages = 0; 
+      _totalPages = 0;
+    });
     
     try {
+      // 1. جلب قائمة الفصول للبحث عن ID الفصل المطلوب
+      final chapters = await MangaService.getChaptersList(_result!.id);
+      final chapterNum = _chapterController.text;
+      
+      // البحث عن الفصل برقمه
+      final chapterData = chapters.firstWhere(
+        (c) => c['chapter_number'] == chapterNum,
+        orElse: () => throw Exception('الفصل $chapterNum غير موجود أو غير متوفر باللغة الإنجليزية'),
+      );
+
+      // 2. بدء التنزيل باستخدام chapterId الذي تم العثور عليه
       await DownloadService.downloadChapter(
         mangaName: _result!.title,
-        chapterNum: int.parse(_chapterController.text),
-        totalPages: _totalPages,
-        onProgress: (downloaded, remaining) {
+        chapterId: chapterData['id'],
+        chapterNumber: chapterNum,
+        onProgress: (downloaded, total, remaining) {
           setState(() {
             _downloadedPages = downloaded;
+            _totalPages = total; // تحديث العدد الكلي ديناميكياً بناءً على صفحات الموقع
             _remainingSeconds = remaining;
           });
         }
       );
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تنزيل الفصل بنجاح! يمكنك قراءته بدون إنترنت.')));
+      
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تنزيل الفصل بنجاح! يمكنك قراءته دون إنترنت.')));
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e')));
     } finally {
@@ -60,34 +85,72 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0A),
-      appBar: AppBar(title: const Text('جلب وتنزيل المانجا', style: TextStyle(color: Colors.white)), backgroundColor: Colors.transparent, iconTheme: const IconThemeData(color: Colors.white)),
+      appBar: AppBar(
+        title: const Text('جلب وتنزيل المانجا', style: TextStyle(color: Colors.white)), 
+        backgroundColor: Colors.transparent, 
+        iconTheme: const IconThemeData(color: Colors.white)
+      ),
       body: Stack(
         children: [
           SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                TextField(controller: _nameController, style: const TextStyle(color: Colors.white), decoration: _inputDeco('اسم المانجا...')),
+                // حقل اسم المانجا
+                TextField(
+                  controller: _nameController, 
+                  style: const TextStyle(color: Colors.white), 
+                  decoration: _inputDeco('اسم المانجا...')
+                ),
                 const SizedBox(height: 10),
-                TextField(controller: _chapterController, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: _inputDeco('رقم الفصل...')),
+                
+                // حقل رقم الفصل
+                TextField(
+                  controller: _chapterController, 
+                  keyboardType: TextInputType.number, 
+                  style: const TextStyle(color: Colors.white), 
+                  decoration: _inputDeco('رقم الفصل...')
+                ),
                 const SizedBox(height: 15),
-                ElevatedButton(onPressed: _search, style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent, minimumSize: const Size(double.infinity, 50)), child: const Text('بحث', style: TextStyle(fontSize: 18))),
+                
+                // زر البحث
+                ElevatedButton(
+                  onPressed: _search, 
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent, minimumSize: const Size(double.infinity, 50)), 
+                  child: const Text('بحث', style: TextStyle(fontSize: 18))
+                ),
                 const SizedBox(height: 20),
+                
+                // نافذة النتائج
                 if (_result != null) ...[
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.cyanAccent)),
+                    decoration: BoxDecoration(
+                      color: Colors.white10, 
+                      borderRadius: BorderRadius.circular(15), 
+                      border: Border.all(color: Colors.cyanAccent)
+                    ),
                     child: Row(
                       children: [
-                        CachedNetworkImage(imageUrl: _result!.imageUrl, width: 100, height: 140, fit: BoxFit.cover),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: CachedNetworkImage(
+                            imageUrl: _result!.imageUrl, 
+                            width: 100, 
+                            height: 140, 
+                            fit: BoxFit.cover,
+                            errorWidget: (context, url, error) => const Icon(Icons.broken_image, color: Colors.white54, size: 50),
+                          ),
+                        ),
                         const SizedBox(width: 15),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(_result!.title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                              Text('عدد الفصول الكلي: ${_result!.totalChapters}', style: const TextStyle(color: Colors.cyanAccent)),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 5),
+                              const Text('المصدر: MangaDex', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                              const SizedBox(height: 15),
                               ElevatedButton.icon(
                                 onPressed: _isDownloading ? null : _download, 
                                 icon: const Icon(Icons.download), 
@@ -101,18 +164,39 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
                     ),
                   ),
                 ],
+                
+                // نافذة التحميل وشريط التقدم
                 if (_isDownloading) ...[
                   const SizedBox(height: 30),
                   Container(
                     padding: const EdgeInsets.all(15),
-                    decoration: BoxDecoration(color: Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(
+                      color: Colors.black, 
+                      border: Border.all(color: Colors.green), 
+                      borderRadius: BorderRadius.circular(10)
+                    ),
                     child: Column(
                       children: [
-                        Text('تم تنزيل: $_downloadedPages / $_totalPages صفحة', style: const TextStyle(color: Colors.white)),
+                        Text(
+                          _totalPages == 0 
+                            ? 'جاري جلب بيانات الفصل...' 
+                            : 'تم تنزيل: $_downloadedPages / $_totalPages صفحة', 
+                          style: const TextStyle(color: Colors.white)
+                        ),
                         const SizedBox(height: 10),
-                        LinearProgressIndicator(value: _downloadedPages / _totalPages, backgroundColor: Colors.white24, color: Colors.green, minHeight: 10),
+                        LinearProgressIndicator(
+                          value: _totalPages == 0 ? null : _downloadedPages / _totalPages, 
+                          backgroundColor: Colors.white24, 
+                          color: Colors.green, 
+                          minHeight: 10
+                        ),
                         const SizedBox(height: 10),
-                        Text('الوقت المتبقي: $_remainingSeconds ثانية', style: const TextStyle(color: Colors.yellowAccent)),
+                        Text(
+                          _totalPages == 0 
+                            ? 'الرجاء الانتظار...' 
+                            : 'الوقت المتبقي: $_remainingSeconds ثانية', 
+                          style: const TextStyle(color: Colors.yellowAccent)
+                        ),
                       ],
                     ),
                   )
@@ -120,13 +204,28 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
               ],
             ),
           ),
-          if (_isSearching) const LoadingOverlay(message: 'جاري البحث...'),
+          if (_isSearching) const LoadingOverlay(message: 'جاري البحث في MangaDex...'),
         ],
       ),
     );
   }
 
+  // تنسيق حقول الإدخال
   InputDecoration _inputDeco(String hint) {
-    return InputDecoration(hintText: hint, hintStyle: const TextStyle(color: Colors.white54), filled: true, fillColor: Colors.white.withOpacity(0.1), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)));
+    return InputDecoration(
+      hintText: hint, 
+      hintStyle: const TextStyle(color: Colors.white54), 
+      filled: true, 
+      fillColor: Colors.white.withOpacity(0.1), 
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: const BorderSide(color: Colors.blueAccent),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: const BorderSide(color: Colors.cyanAccent, width: 2),
+      ),
+    );
   }
 }
