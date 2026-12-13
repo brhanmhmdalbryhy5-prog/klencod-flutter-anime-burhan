@@ -3,9 +3,8 @@ import 'package:http/http.dart' as http;
 import '../models/manga_model.dart';
 
 class MangaService {
-  static const String baseUrl = 'https://api.mangadex.org';
+  static const String baseUrl = 'api.mangadex.org';
   
-  // MangaDex يتطلب إرسال User-Agent لكي لا يرفض الطلب
   static const Map<String, String> headers = {
     'User-Agent': 'AnimeApp/1.0 (contact@example.com)',
     'Accept': 'application/json',
@@ -13,15 +12,14 @@ class MangaService {
 
   static Future<List<Manga>> searchManga(String query) async {
     try {
-      // رابط بحث مبسط ومضمون
-      final url = Uri.parse(
-        '$baseUrl/manga?title=$query&limit=5&includes[]=cover_art&hasAvailableChapters=true'
-      );
-      
-      print('Searching URL: $url');
-      final response = await http.get(url, headers: headers);
+      // استخدام Uri.https لضمان ترميز اسم المانجا والمسافات بشكل صحيح
+      final uri = Uri.https(baseUrl, '/manga', {
+        'title': query.trim(),
+        'limit': '10',
+        'includes[]': 'cover_art',
+      });
 
-      print('Status Code: ${response.statusCode}');
+      final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -31,17 +29,19 @@ class MangaService {
       }
       return [];
     } catch (e) {
-      print("خطأ في البحث: $e");
       return [];
     }
   }
 
   static Future<List<Map<String, dynamic>>> getChaptersList(String mangaId) async {
     try {
-      final response = await http.get(
-        Uri.parse('$baseUrl/manga/$mangaId/feed?translatedLanguage[]=en&order[chapter]=asc&limit=500'),
-        headers: headers,
-      );
+      final uri = Uri.https(baseUrl, '/manga/$mangaId/feed', {
+        'translatedLanguage[]': 'en',
+        'order[chapter]': 'asc',
+        'limit': '500',
+      });
+      final response = await http.get(uri, headers: headers);
+      
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final List<Map<String, dynamic>> chapters = [];
@@ -56,17 +56,15 @@ class MangaService {
       }
       return [];
     } catch (e) {
-      print("خطأ في جلب الفصول: $e");
       return [];
     }
   }
 
   static Future<List<String>> getChapterPages(String chapterId) async {
     try {
-      final response = await http.get(
-        Uri.parse('$baseUrl/at-home/server/$chapterId'),
-        headers: headers,
-      );
+      final uri = Uri.https(baseUrl, '/at-home/server/$chapterId');
+      final response = await http.get(uri, headers: headers);
+      
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final String baseUrlImg = data['baseUrl'];
@@ -76,17 +74,19 @@ class MangaService {
       }
       return [];
     } catch (e) {
-      print("خطأ في جلب الصور: $e");
       return [];
     }
   }
 
   static Future<List<Manga>> fetchTopManga() async {
     try {
-      final response = await http.get(
-        Uri.parse('$baseUrl/manga?limit=20&includes[]=cover_art&order[followedCount]=desc&hasAvailableChapters=true'),
-        headers: headers,
-      );
+      final uri = Uri.https(baseUrl, '/manga', {
+        'limit': '20',
+        'includes[]': 'cover_art',
+        'order[followedCount]': 'desc',
+      });
+      final response = await http.get(uri, headers: headers);
+      
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         return (data['data'] as List).map((e) => Manga.fromMangaDexJson(e)).toList();
