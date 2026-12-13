@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../models/manga_model.dart';
@@ -24,18 +23,34 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
   int _totalPages = 0; 
   int _remainingSeconds = 0;
 
-  // دالة البحث عن المانجا
+  // دالة البحث المحدثة
   Future<void> _search() async {
     if (_nameController.text.isEmpty) return;
+    
     setState(() => _isSearching = true);
-    final results = await MangaService.searchManga(_nameController.text);
-    setState(() {
-      _isSearching = false;
-      _result = results.isNotEmpty ? results.first : null;
-    });
+    
+    try {
+      final results = await MangaService.searchManga(_nameController.text);
+      setState(() {
+        _result = results.isNotEmpty ? results.first : null;
+      });
+      
+      if (results.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لم يتم العثور على نتائج. تأكد من كتابة الاسم بالإنجليزية (مثل: Berserk)'))
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('حدث خطأ أثناء البحث: $e'))
+      );
+    } finally {
+      // إغلاق شاشة التحميل دائماً حتى لو حدث خطأ
+      if (mounted) setState(() => _isSearching = false);
+    }
   }
 
-  // دالة تنزيل الفصل الحقيقي
+  // دالة التنزيل
   Future<void> _download() async {
     if (_result == null || _chapterController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('يرجى كتابة رقم الفصل أولاً')));
@@ -49,17 +64,14 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
     });
     
     try {
-      // 1. جلب قائمة الفصول للبحث عن ID الفصل المطلوب
       final chapters = await MangaService.getChaptersList(_result!.id);
       final chapterNum = _chapterController.text;
       
-      // البحث عن الفصل برقمه
       final chapterData = chapters.firstWhere(
         (c) => c['chapter_number'] == chapterNum,
         orElse: () => throw Exception('الفصل $chapterNum غير موجود أو غير متوفر باللغة الإنجليزية'),
       );
 
-      // 2. بدء التنزيل باستخدام chapterId الذي تم العثور عليه
       await DownloadService.downloadChapter(
         mangaName: _result!.title,
         chapterId: chapterData['id'],
@@ -67,7 +79,7 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
         onProgress: (downloaded, total, remaining) {
           setState(() {
             _downloadedPages = downloaded;
-            _totalPages = total; // تحديث العدد الكلي ديناميكياً بناءً على صفحات الموقع
+            _totalPages = total;
             _remainingSeconds = remaining;
           });
         }
@@ -96,15 +108,12 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                // حقل اسم المانجا
                 TextField(
                   controller: _nameController, 
                   style: const TextStyle(color: Colors.white), 
-                  decoration: _inputDeco('اسم المانجا...')
+                  decoration: _inputDeco('اسم المانجا بالإنجليزية (مثل: Berserk)...')
                 ),
                 const SizedBox(height: 10),
-                
-                // حقل رقم الفصل
                 TextField(
                   controller: _chapterController, 
                   keyboardType: TextInputType.number, 
@@ -112,16 +121,13 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
                   decoration: _inputDeco('رقم الفصل...')
                 ),
                 const SizedBox(height: 15),
-                
-                // زر البحث
                 ElevatedButton(
-                  onPressed: _search, 
+                  onPressed: _isSearching ? null : _search, 
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent, minimumSize: const Size(double.infinity, 50)), 
                   child: const Text('بحث', style: TextStyle(fontSize: 18))
                 ),
                 const SizedBox(height: 20),
                 
-                // نافذة النتائج
                 if (_result != null) ...[
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -165,7 +171,6 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
                   ),
                 ],
                 
-                // نافذة التحميل وشريط التقدم
                 if (_isDownloading) ...[
                   const SizedBox(height: 30),
                   Container(
@@ -204,13 +209,12 @@ class _MangaSearchScreenState extends State<MangaSearchScreen> {
               ],
             ),
           ),
-          if (_isSearching) const LoadingOverlay(message: 'جاري البحث في MangaDex...'),
+          if (_isSearching) const LoadingOverlay(message: 'جاري البحث...'),
         ],
       ),
     );
   }
 
-  // تنسيق حقول الإدخال
   InputDecoration _inputDeco(String hint) {
     return InputDecoration(
       hintText: hint, 
