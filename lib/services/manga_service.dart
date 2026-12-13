@@ -4,22 +4,24 @@ import '../models/manga_model.dart';
 
 class MangaService {
   static const String baseUrl = 'https://api.mangadex.org';
+  
+  // MangaDex يتطلب إرسال User-Agent لكي لا يرفض الطلب
+  static const Map<String, String> headers = {
+    'User-Agent': 'AnimeApp/1.0 (contact@example.com)',
+    'Accept': 'application/json',
+  };
 
-  // 1. البحث عن مانجا (معدل لضمان النتائج)
   static Future<List<Manga>> searchManga(String query) async {
     try {
-      // استخدام معاملات بحث أكثر دقة
+      // رابط بحث مبسط ومضمون
       final url = Uri.parse(
-        '$baseUrl/manga?title=$query&limit=10&includes[]=cover_art&hasAvailableChapters=true&order[relevance]=desc'
+        '$baseUrl/manga?title=$query&limit=5&includes[]=cover_art&hasAvailableChapters=true'
       );
       
-      print('URL: $url'); // طباعة الرابط للتأكد منه
-      final response = await http.get(url);
+      print('Searching URL: $url');
+      final response = await http.get(url, headers: headers);
 
-      // طباعة حالة الاستجابة (200 تعني نجاح)
       print('Status Code: ${response.statusCode}');
-      // طباعة أول 200 حرف من الاستجابة لمعرفة شكل البيانات
-      print('Response Body: ${response.body.substring(0, response.body.length > 200 ? 200 : response.body.length)}');
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -34,12 +36,12 @@ class MangaService {
     }
   }
 
-  // ... بقية الدوال (getChaptersList, getChapterPages, fetchTopManga) تبقى كما هي
   static Future<List<Map<String, dynamic>>> getChaptersList(String mangaId) async {
     try {
-      final response = await http.get(Uri.parse(
-          '$baseUrl/manga/$mangaId/feed?translatedLanguage[]=en&order[chapter]=asc&limit=500'
-      ));
+      final response = await http.get(
+        Uri.parse('$baseUrl/manga/$mangaId/feed?translatedLanguage[]=en&order[chapter]=asc&limit=500'),
+        headers: headers,
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final List<Map<String, dynamic>> chapters = [];
@@ -61,7 +63,10 @@ class MangaService {
 
   static Future<List<String>> getChapterPages(String chapterId) async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/at-home/server/$chapterId'));
+      final response = await http.get(
+        Uri.parse('$baseUrl/at-home/server/$chapterId'),
+        headers: headers,
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final String baseUrlImg = data['baseUrl'];
@@ -78,9 +83,10 @@ class MangaService {
 
   static Future<List<Manga>> fetchTopManga() async {
     try {
-      final response = await http.get(Uri.parse(
-          '$baseUrl/manga?limit=20&includes[]=cover_art&order[followedCount]=desc&hasAvailableChapters=true'
-      ));
+      final response = await http.get(
+        Uri.parse('$baseUrl/manga?limit=20&includes[]=cover_art&order[followedCount]=desc&hasAvailableChapters=true'),
+        headers: headers,
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         return (data['data'] as List).map((e) => Manga.fromMangaDexJson(e)).toList();
